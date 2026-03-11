@@ -1,0 +1,98 @@
+{
+    "version": "1.1.0",
+    "prompt_language": "en",
+    "interface_protocols": {
+        "pytorch_task_v1": {
+            "entrypoint": "python tasks/<task_id>/task.py",
+            "prompt_instructions": "Implement this ML task as a SINGLE self-contained Python file (task.py). Include all required functions AND a complete `if __name__ == '__main__':` block that trains the model, evaluates on a validation split, prints standard metrics (MSE, R2, parameter accuracy where applicable), and asserts quality thresholds so the script exits non-zero on failure. Do NOT create separate test files or README. The script itself is the test.",
+            "must_have_files": [
+                "tasks/<task_id>/task.py"
+            ],
+            "required_functions": [
+                "get_task_metadata",
+                "set_seed",
+                "get_device",
+                "make_dataloaders",
+                "build_model",
+                "train",
+                "evaluate",
+                "predict",
+                "save_artifacts"
+            ],
+            "evaluation_rules": [
+                "The `evaluate()` function MUST compute and return standard metrics: MSE, R2 score, and any task-specific metrics on the VALIDATION data split.",
+                "The `if __name__ == '__main__':` block MUST: (1) train the model, (2) evaluate on BOTH train and validation splits, (3) print all metrics clearly, (4) assert quality thresholds (e.g., R2 > 0.9, MSE < threshold), (5) exit 0 on success or non-zero on failure.",
+                "Do NOT use a separate test file. All evaluation logic goes in main()."
+            ],
+            "required_cfg_keys": [],
+            "standard_outputs_schema": {},
+            "docstring_rules": []
+        }
+    },
+    "tasks": [
+        {
+            "series": "Linear Regression",
+            "level": 5,
+            "id": "linreg_new_adam_diabetes",
+            "algorithm": "Linear Regression (Adam Optimizer, Diabetes Dataset)",
+            "description": "Multivariate Linear Regression on the real sklearn diabetes dataset using the Adam optimizer and feature standardization. Demonstrates Adam's adaptive learning rates on a real-world medical regression task.",
+            "interface_protocol": "pytorch_task_v1",
+            "requirements": {
+                "math": "Docstring must include hypothesis h(x) = X @ w + b, MSE cost function, and the Adam update rule with moment estimates m_t and v_t.",
+                "data": "Use sklearn.datasets.load_diabetes (442 samples, 10 features). Standardize X and y with StandardScaler. Split 80/20 train/val.",
+                "implementation": "Use torch.nn.Linear and torch.optim.Adam. No manual gradient computation — use loss.backward() and optimizer.step().",
+                "evaluation": "evaluate() must return MSE, RMSE, and R2 score on the validation split.",
+                "main_block": "Train for 500 epochs, print train/val MSE and R2, print top-3 features by weight magnitude, assert R2 > 0.40 and MSE < 0.70 on validation.",
+                "output": "Return dict with loss_history and val_loss_history. Save model.pt and history.json."
+            }
+        },
+        {
+            "series": "Linear Regression",
+            "level": 6,
+            "id": "linreg_new_elastic_net",
+            "algorithm": "Linear Regression (Elastic Net Regularization)",
+            "description": "Linear Regression with Elastic Net regularization (combined L1 + L2 penalty) on a high-dimensional sparse synthetic dataset. Demonstrates how L1 drives uninformative weights toward zero while L2 handles correlated features.",
+            "interface_protocol": "pytorch_task_v1",
+            "requirements": {
+                "math": "Docstring must include the Elastic Net objective: J(w) = (1/m)*||y - Xw||^2 + alpha*(rho*||w||_1 + (1-rho)*||w||_2^2). Explain the role of rho as the L1 ratio.",
+                "data": "Synthetic sparse regression via sklearn.datasets.make_regression: 500 samples, 20 features, 5 informative. Standardize X and y. Split 80/20.",
+                "implementation": "Use torch.nn.Linear and torch.optim.Adam. Compute custom elastic_net_loss() that adds the L1+L2 penalty to MSE. alpha=0.01, rho=0.5.",
+                "evaluation": "evaluate() must return MSE, RMSE, R2, and n_near_zero_weights (count of |w| < 0.05) on the validation split.",
+                "main_block": "Train for 500 epochs, print train/val MSE and R2, print all learned weights, assert R2 > 0.85 and n_near_zero_weights >= 5.",
+                "output": "Return dict with loss_history and val_loss_history. Save model.pt and history.json."
+            }
+        },
+        {
+            "series": "Logistic Regression",
+            "level": 5,
+            "id": "logreg_new_wine_multiclass",
+            "algorithm": "Logistic Regression (Softmax, Wine Dataset)",
+            "description": "Multiclass Logistic Regression (Softmax) on the real sklearn wine dataset (3 cultivar classes, 13 chemical features). Uses torch.nn.Linear + CrossEntropyLoss + Adam. Reports per-class and macro F1.",
+            "interface_protocol": "pytorch_task_v1",
+            "requirements": {
+                "math": "Docstring must include the softmax formula P(y=k|x) = exp(x@W_k+b_k)/sum_j exp(x@W_j+b_j) and the cross-entropy loss in LaTeX.",
+                "data": "Use sklearn.datasets.load_wine (178 samples, 13 features, 3 classes). Standardize X. Stratified 80/20 train/val split.",
+                "implementation": "Use torch.nn.Linear(13, 3), nn.CrossEntropyLoss, and torch.optim.Adam.",
+                "evaluation": "evaluate() must return accuracy, macro_f1, and per_class_f1 (list of 3 F1 scores) on the validation split.",
+                "main_block": "Train for 300 epochs, print train/val accuracy and macro-F1, print per-class F1, assert val accuracy > 0.85 and macro-F1 > 0.85.",
+                "output": "Return dict with loss_history and val_loss_history. Save model.pt and history.json."
+            }
+        },
+        {
+            "series": "Logistic Regression",
+            "level": 6,
+            "id": "logreg_new_iris_binary",
+            "algorithm": "Logistic Regression (Binary, Manual Gradients, Iris Dataset)",
+            "description": "Binary Logistic Regression on the sklearn iris dataset (setosa vs non-setosa) implemented using ONLY raw PyTorch tensors. No torch.nn, no torch.optim, no autograd — sigmoid and gradients are computed by hand.",
+            "interface_protocol": "pytorch_task_v1",
+            "requirements": {
+                "math": "Docstring must include sigma(z) = 1/(1+exp(-z)), the binary cross-entropy loss, and the manual gradient formulas dL/dw = (1/m)*X^T@(sigma(z)-y) and dL/db = (1/m)*sum(sigma(z)-y).",
+                "data": "Use sklearn.datasets.load_iris. Convert to binary: class 0 (setosa) = 0, classes 1+2 = 1. Standardize features. Stratified 80/20 split.",
+                "implementation": "Implement ManualLogisticRegression class with forward(), compute_loss(), compute_gradients(), and update() methods. No autograd, no torch.nn, no torch.optim.",
+                "evaluation": "evaluate() must return accuracy, precision, recall, F1, and a confusion matrix dict (tp, fp, fn, tn).",
+                "main_block": "Train for 500 epochs with lr=0.1, print train/val accuracy and F1, print learned weights and bias, assert val accuracy > 0.95 and F1 > 0.95.",
+                "output": "Return dict with loss_history and val_loss_history. Save model weights as model.json and history.json."
+            }
+        }
+    ]
+}
